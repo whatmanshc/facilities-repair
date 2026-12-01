@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8" /></head>
+<body>
+<script>
+const PARENT_ORIGIN = 'https://whatmanshc.github.io';
+window.parent.postMessage({ type: 'bridge-ready' }, PARENT_ORIGIN);
+window.addEventListener('message', function (event) {
+  if (event.origin !== PARENT_ORIGIN) return;
+  const msg = event.data || {};
+  const reply = (result, error) => window.parent.postMessage({ id: msg.id, result: result, error: error || null }, PARENT_ORIGIN);
+  const run = (fn) => google.script.run.withSuccessHandler(r => reply(r)).withFailureHandler(e => reply(null, e.message || String(e)))[fn](...(msg.args || []));
+  if (msg.action === 'getCurrentUser') run('getCurrentUser');
+  else if (msg.action === 'listRequests') run('listRequests');
+  else if (msg.action === 'addRequest') run('addRequest');
+  else if (msg.action === 'updateRequest') run('updateRequest');
+  else if (msg.action === 'getAudit') run('getAudit');
+  else reply(null, 'unknown action');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+const SPREADSHEET_ID = '1P2ygVUuji7xnfk3O9D9xCjv_IQa6dqIyCJBQBIw8GQY';
+const REQUEST_SHEET = 'Requests';
+const AUDIT_SHEET = 'Audit';
+const ADMIN_EMAIL = 'whatman@shc.ac.th';
+const REQUEST_HEADERS = ['request_id','created_at','requester_email','requester_name','building','floor','room','category','item','detail','urgency','photo_url','status','assignee','note','updated_at','version'];
+const AUDIT_HEADERS = ['audit_id','request_id','actor_email','action','from_status','to_status','note','created_at'];
+const CATEGORIES = ['ไฟฟ้า','ประปา','แอร์','อาคาร','ทำความสะอาด'];
+const URGENCIES = ['ปกติ','ด่วน','ด่วนมาก'];
+const STATUSES = ['รับเรื่อง','ตรวจสอบ','กำลังซ่อม','รออะไหล่/ข้อมูล','เสร็จ','ยกเลิก'];
+
+function ss_() { return SpreadsheetApp.openById(SPREADSHEET_ID); }
+function sheet_(name, headers) {
+  const ss = ss_();
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() === 0) sh.appendRow(headers);
+  return sh;
+}
+function rows_(sh) {
+  const v = sh.getDataRange().getValues();
+  if (v.length < 2) return [];
+  return v.slice(1).map((r, i) => {
+    const o = { row: i + 2 };
+    v[0].forEach((h, j) => { const val = r[j]; o[h] = val instanceof Date ? val.toISOString() : val; });
+    return o;
+  }).filter(r => r.request_id);
+}
+function currentUserEmail_() {
+  const email = String(Session.getActiveUser().getEmail() || '').toLowerCase();
+  if (!email || !email.endsWith('@shc.ac.th')) throw new Error('อนุญาตเฉพาะบัญชี @shc.ac.th');
+  return email;
+}
+function isAdmin_(email) { return email === ADMIN_EMAIL; }
+function clean_(v, max) {
+  let s = String(v == null ? '' : v).trim();
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  if (s.length > (max || 500)) throw new Error('ข้อมูลยาวเกินกำหนด');
+  return s;
+}
+function required_(v, name, max) {
+  const s = clean_(v, max);
+  if (!s) throw new Error('กรุณากรอก ' + name);
+  return s;
+}
+function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
+
+function doGet(e) {
+  return HtmlService.createHtmlOutputFromFile('Bridge').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function getCurrentUser() {
+  const email = currentUserEmail_();
+  return { success: true, email: email, name: email.split('@')[0], isAdmin: isAdmin_(email) };
+}
+function listRequests() {
+  const email = currentUserEmail_();
+  const sh = sheet_('Requests', REQUEST_HEADERS);
+  const rows = rows_(sh).filter(r => isAdmin_(email) ? true : r.requester_email === email);
+  return { success: true, data: rows };
+}
+function addRequest(p) {
+  const email = currentUserEmail_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = sheet_('Requests', REQUEST_HEADERS);
+    const category = clean_(p.category, 40);
+    const urgency = clean_(p.urgency, 20);
+    const id = 'FAC-' + new Date().getTime();
+    sh.appendRow([id, new Date(), email, clean_(p.requester_name, 120) || email, required_(p.building, 'อาคาร', 80), required_(p.floor, 'ชั้น', 20), required_(p.room, 'ห้อง', 40), category, required_(p.item, 'อุปกรณ์/จุดที่เสีย', 120), required_(p.detail, 'รายละเอียด', 1000), urgency, clean_(p.photo_url, 500), 'รับเรื่อง', '', '', new Date(), 1]);
+    return { success: true, request_id: id };
+  } finally { lock.releaseLock(); }
+}
+function updateRequest(p) {
+  const email = currentUserEmail_();
+  if (!isAdmin_(email)) throw new Error('เฉพาะ admin');
+  const status = clean_(p.status, 40);
+  const allowed = ['รับเรื่อง','ตรวจสอบ','กำลังซ่อม','รออะไหล่/ข้อมูล','เสร็จ','ยกเลิก'];
+  if (allowed.indexOf(status) < 0) throw new Error('สถานะไม่ถูกต้อง');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = sheet_('Requests', REQUEST_HEADERS);
+    const row = Number(p.row);
+    if (!Number.isInteger(row) || row < 2 || row > sh.getLastRow()) throw new Error('row ไม่ถูกต้อง');
+    const values = sh.getRange(row, 1, 1, REQUEST_HEADERS.length).getValues()[0];
+    const current = {};
+    REQUEST_HEADERS.forEach((h, i) => current[h] = values[i]);
+    if (String(p.expectedVersion || '') !== String(current.version || '')) throw new Error('ข้อมูลเปลี่ยนแล้ว');
+    const fromStatus = current.status;
+    values[REQUEST_HEADERS.indexOf('status')] = status;
+    values[REQUEST_HEADERS.indexOf('assignee')] = clean_(p.assignee, 120);
+    values[REQUEST_HEADERS.indexOf('note')] = clean_(p.note, 1000);
+    values[REQUEST_HEADERS.indexOf('updated_at')] = new Date();
+    values[REQUEST_HEADERS.indexOf('version')] = Number(current.version || 0) + 1;
+    sh.getRange(row, 1, 1, REQUEST_HEADERS.length).setValues([values]);
+    const audit = sheet_('Audit', AUDIT_HEADERS);
+    audit.appendRow(['AUD-' + new Date().getTime(), current.request_id, email, 'update', fromStatus, status, clean_(p.note, 1000), new Date()]);
+    return { success: true };
+  } finally { lock.releaseLock(); }
+}
+function getAudit(requestId) {
+  const email = currentUserEmail_();
+  if (!isAdmin_(email)) throw new Error('เฉพาะ admin');
+  const sh = sheet_('Audit', AUDIT_HEADERS);
+  const id = clean_(requestId, 80);
+  const v = sh.getDataRange().getValues();
+  if (v.length < 2) return { success: true, data: [] };
+  return { success: true, data: v.slice(1).map(r => {
+    const o = {}; v[0].forEach((h, j) => { const val = r[j]; o[h] = val instanceof Date ? val.toISOString() : val; });
+    return o;
+  }).filter(r => r.request_id === id) };
+}

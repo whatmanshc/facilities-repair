@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>เข้าสู่ระบบ - อาคารสถานที่</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <div class="card" style="max-width:560px;margin:60px auto;text-align:center;">
+      <div class="brand" style="justify-content:center;margin-bottom:18px;">
+        <div class="logo">F</div>
+        <div><h1 style="margin:0;">อาคารสถานที่</h1><p class="status" style="margin:8px 0 0;">เข้าสู่ระบบด้วยบัญชี @shc.ac.th</p></div>
+      </div>
+      <p id="loginMsg" class="status"></p>
+    </div>
+  </div>
+  <iframe id="bridge" src="PUT_WEB_APP_URL_HERE" style="display:none"></iframe>
+  <script src="auth.js"></script>
+  <script>
+    requireLogin(user => {
+      document.getElementById('loginMsg').textContent = 'เข้าสู่ระบบแล้ว: ' + user.email;
+      document.getElementById('loginMsg').className = 'status success';
+      window.location.replace(user.isAdmin ? 'admin.html' : 'user.html');
+    });
+  </script>
+</body>
+</html>
