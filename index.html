@@ -3,22 +3,257 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>เข้าสู่ระบบ - อาคารสถานที่</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>อาคารสถานที่</title>
+  <style>
+    :root { --bg:#f4f8ff; --panel:#fff; --ink:#0f172a; --muted:#475569; --line:#dbe5f4; --brand:#1d4ed8; --brand-2:#0ea5e9; --soft:#e8f0ff; --ok:#16a34a; --warn:#d97706; --danger:#dc2626; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:"Segoe UI","Noto Sans Thai",Tahoma,sans-serif; color:var(--ink); background:linear-gradient(180deg,#f8fbff 0%,var(--bg) 100%); }
+    .shell { max-width:1200px; margin:0 auto; padding:24px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:20px; box-shadow:0 18px 45px rgba(29,78,216,.08); margin-bottom:16px; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:20px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:44px; height:44px; border-radius:14px; background:linear-gradient(135deg,var(--brand),var(--brand-2)); color:#fff; display:grid; place-items:center; font-weight:800; }
+    .grid { display:grid; gap:14px; }
+    .grid-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .grid-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    label { display:block; font-weight:700; margin-bottom:6px; }
+    input,select,textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:14px; font:inherit; }
+    textarea { min-height:100px; resize:vertical; }
+    button { border:0; border-radius:14px; padding:11px 16px; font:inherit; font-weight:700; cursor:pointer; }
+    .primary { background:linear-gradient(135deg,var(--brand),var(--brand-2)); color:#fff; }
+    .secondary { background:#e2e8f0; color:var(--ink); }
+    .chip { display:inline-block; padding:4px 10px; border-radius:999px; background:var(--soft); color:var(--brand); font-weight:700; font-size:13px; }
+    .status { padding:12px 14px; border-radius:14px; background:#f1f5f9; }
+    .status.success { background:#ecfdf5; color:var(--ok); }
+    .status.error { background:#fef2f2; color:var(--danger); }
+    table { width:100%; border-collapse:collapse; }
+    th,td { border-bottom:1px solid var(--line); padding:10px; text-align:left; vertical-align:top; }
+    th { background:#f8fbff; font-size:12px; text-transform:uppercase; }
+    .timeline-item { padding:10px 12px; border-left:3px solid var(--brand); background:#f8fbff; border-radius:10px; margin-top:8px; }
+    @media (max-width:900px){ .grid-2,.grid-3 { grid-template-columns:1fr; } .topbar { flex-direction:column; align-items:flex-start; } }
+  </style>
 </head>
 <body>
   <div class="shell">
-    <div class="card" style="max-width:560px;margin:60px auto;text-align:center;">
-      <div class="brand" style="justify-content:center;margin-bottom:18px;">
-        <div class="logo">F</div>
-        <div><h1 style="margin:0;">อาคารสถานที่</h1><p class="status" style="margin:8px 0 0;">เข้าสู่ระบบด้วยบัญชี @shc.ac.th</p></div>
+    <div class="topbar">
+      <div class="brand"><div class="logo">F</div><div><h1 style="margin:0;">อาคารสถานที่</h1><p class="status" style="margin:4px 0 0;">ระบบแจ้งซ่อมและติดตามงาน</p></div></div>
+      <button class="secondary" onclick="signOut()">ออกจากระบบ</button>
+    </div>
+
+    <div id="loginView" class="card">
+      <h2>เข้าสู่ระบบ</h2>
+      <p class="status">กำลังตรวจสอบบัญชี Google Workspace...</p>
+      <p id="loginMsg" class="status"></p>
+    </div>
+
+    <div id="userView" style="display:none;">
+      <div class="card">
+        <h2>➕ แจ้งซ่อมใหม่</h2>
+        <form id="requestForm" class="grid grid-2">
+          <label>อาคาร<input id="building" required maxlength="80" /></label>
+          <label>ชั้น<input id="floor" required maxlength="20" /></label>
+          <label>ห้อง<input id="room" required maxlength="40" /></label>
+          <label>หมวด<select id="category" required><option>ไฟฟ้า</option><option>ประปา</option><option>แอร์</option><option>อาคาร</option><option>ทำความสะอาด</option></select></label>
+          <label>อุปกรณ์/จุดที่เสีย<input id="item" required maxlength="120" /></label>
+          <label>ความเร่งด่วน<select id="urgency" required><option>ปกติ</option><option>ด่วน</option><option>ด่วนมาก</option></select></label>
+          <label style="grid-column:1/-1;">รายละเอียด<textarea id="detail" required maxlength="1000"></textarea></label>
+          <label style="grid-column:1/-1;">ลิงก์รูป (ถ้ามี)<input id="photoUrl" type="url" /></label>
+          <div style="grid-column:1/-1;"><button class="primary" type="submit">ส่งเรื่อง</button></div>
+        </form>
+        <p id="formMsg" class="status" style="margin-top:12px;"></p>
       </div>
-      <div id="g_id_onload" data-client_id="1083917668843-6mbdkj7h7qs38h1mur3vbh3fbde2jh0t.apps.googleusercontent.com" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
-      <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="signin_with" data-shape="rectangular" data-logo_alignment="left"></div>
-      <p id="loginMsg" class="status" style="margin-top:16px;"></p>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
+          <h2 style="margin:0;">ติดตามสถานะ</h2>
+          <button id="refreshBtn" class="secondary">รีเฟรช</button>
+        </div>
+        <p id="userLine" class="status"></p>
+        <div id="requestList" class="grid"></div>
+      </div>
+    </div>
+
+    <div id="adminView" style="display:none;">
+      <div class="card">
+        <p id="adminMsg" class="status"></p>
+        <div class="grid grid-3">
+          <label>กรองสถานะ<select id="statusFilter"><option value="">ทั้งหมด</option><option>รับเรื่อง</option><option>ตรวจสอบ</option><option>กำลังซ่อม</option><option>รออะไหล่/ข้อมูล</option><option>เสร็จ</option><option>ยกเลิก</option></select></label>
+          <label>ค้นหา<input id="searchBox" placeholder="เลขงาน/ห้อง/ผู้แจ้ง" /></label>
+          <div style="display:flex;align-items:end;"><button id="refreshBtnAdmin" class="primary">รีเฟรช</button></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px;">
+        <h2>ประวัติการเปลี่ยนสถานะ</h2>
+        <div id="auditPanel" class="status">เลือกรายการเพื่อดูประวัติ</div>
+      </div>
+      <div class="card" style="margin-top:16px;overflow:auto;">
+        <table class="table">
+          <thead><tr><th>เลขงาน</th><th>ผู้แจ้ง</th><th>สถานที่</th><th>งาน</th><th>ความเร่งด่วน</th><th>สถานะ</th><th>มอบหมาย</th><th>หมายเหตุ</th><th>บันทึก</th></tr></thead>
+          <tbody id="requestRows"></tbody>
+        </table>
+      </div>
     </div>
   </div>
-  <script src="auth.js"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <script>
+    function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    function showView(name){
+      document.getElementById('loginView').style.display = name==='login' ? 'block' : 'none';
+      document.getElementById('userView').style.display = name==='user' ? 'block' : 'none';
+      document.getElementById('adminView').style.display = name==='admin' ? 'block' : 'none';
+    }
+    google.script.run.withSuccessHandler(user => {
+      if (!user || !user.success) { document.getElementById('loginMsg').textContent='เข้าสู่ระบบไม่สำเร็จ'; return; }
+      window.currentUser = user;
+      if (user.isAdmin) {
+        showView('admin');
+        loadAllRequests();
+      } else {
+        showView('user');
+        document.getElementById('userLine').textContent = user.email;
+        loadMyRequests();
+      }
+    }).withFailureHandler(err => {
+      document.getElementById('loginMsg').textContent = err.message || 'เข้าสู่ระบบไม่สำเร็จ';
+      document.getElementById('loginMsg').className = 'status error';
+    }).getCurrentUser();
+
+    function loadMyRequests() {
+      google.script.run.withSuccessHandler(out => {
+        const list = document.getElementById('requestList');
+        if (!out.success) { list.innerHTML = '<div class="status error">'+escapeHtml(out.error)+'</div>'; return; }
+        const rows = out.data || [];
+        document.getElementById('statTotal').textContent = rows.length;
+        document.getElementById('statOpen').textContent = rows.filter(r => ['รับเรื่อง','ตรวจสอบ'].includes(r.status)).length;
+        document.getElementById('statWork').textContent = rows.filter(r => r.status === 'กำลังซ่อม').length;
+        document.getElementById('statDone').textContent = rows.filter(r => r.status === 'เสร็จ').length;
+        if (!rows.length) { list.innerHTML = '<div class="status">ยังไม่มีรายการ</div>'; return; }
+        list.innerHTML = rows.map(r => `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;">
+              <strong>${escapeHtml(r.request_id)}</strong><span class="chip">${escapeHtml(r.status)}</span>
+            </div>
+            <p>${escapeHtml(r.building)} / ชั้น ${escapeHtml(r.floor)} / ห้อง ${escapeHtml(r.room)}</p>
+            <p>${escapeHtml(r.category)} - ${escapeHtml(r.item)}</p>
+            <p>${escapeHtml(r.detail)}</p>
+            <p>ความเร่งด่วน: ${escapeHtml(r.urgency)}</p>
+            <div class="timeline"><div class="timeline-item">อัปเดต: ${escapeHtml(r.updated_at || r.created_at || '')}</div>${r.note ? `<div class="timeline-item">หมายเหตุ: ${escapeHtml(r.note)}</div>` : ''}</div>
+          </div>
+        `).join('');
+      }).withFailureHandler(e => {
+        document.getElementById('requestList').innerHTML = '<div class="status error">'+escapeHtml(e.message)+'</div>';
+      }).listRequests();
+    }
+
+    function submitRequest(event) {
+      event.preventDefault();
+      const payload = {
+        requester_name: (window.currentUser && window.currentUser.name) || '',
+        building: document.getElementById('building').value.trim(),
+        floor: document.getElementById('floor').value.trim(),
+        room: document.getElementById('room').value.trim(),
+        category: document.getElementById('category').value,
+        item: document.getElementById('item').value.trim(),
+        detail: document.getElementById('detail').value.trim(),
+        urgency: document.getElementById('urgency').value,
+        photo_url: document.getElementById('photoUrl').value.trim()
+      };
+      google.script.run.withSuccessHandler(out => {
+        const msg = document.getElementById('formMsg');
+        msg.textContent = out.success ? 'ส่งเรื่องเรียบร้อย' : (out.error || 'ส่งไม่สำเร็จ');
+        msg.className = 'status ' + (out.success ? 'success' : 'error');
+        if (out.success) {
+          document.getElementById('requestForm').reset();
+          loadMyRequests();
+        }
+      }).withFailureHandler(e => {
+        const msg = document.getElementById('formMsg');
+        msg.textContent = e.message || 'ส่งไม่สำเร็จ';
+        msg.className = 'status error';
+      }).addRequest(payload);
+    }
+
+    let allRows = [];
+    function loadAllRequests() {
+      google.script.run.withSuccessHandler(out => {
+        allRows = out.success ? out.data : [];
+        renderRows();
+      }).withFailureHandler(e => {
+        document.getElementById('adminMsg').textContent = e.message;
+        document.getElementById('adminMsg').className = 'status error';
+      }).listRequests();
+    }
+    function renderRows() {
+      const statusFilter = document.getElementById('statusFilter').value;
+      const q = document.getElementById('searchBox').value.trim().toLowerCase();
+      const filtered = allRows.filter(r => {
+        if (statusFilter && r.status !== statusFilter) return false;
+        if (!q) return true;
+        return [r.request_id, r.requester_email, r.room, r.building, r.item, r.detail].some(v => String(v || '').toLowerCase().includes(q));
+      });
+      const tbody = document.getElementById('requestRows');
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td>${escapeHtml(r.request_id)}</td>
+          <td>${escapeHtml(r.requester_email)}</td>
+          <td>${escapeHtml(r.building)} ${escapeHtml(r.floor)} ${escapeHtml(r.room)}</td>
+          <td>${escapeHtml(r.category)} / ${escapeHtml(r.item)}</td>
+          <td>${escapeHtml(r.urgency)}</td>
+          <td><span class="chip">${escapeHtml(r.status)}</span></td>
+          <td>
+            <select data-row="${r.row}" data-version="${escapeHtml(r.version)}" class="statusSelect">
+              ${['รับเรื่อง','ตรวจสอบ','กำลังซ่อม','รออะไหล่/ข้อมูล','เสร็จ','ยกเลิก'].map(s => `<option value="${s}" ${s===r.status?'selected':''}>${s}</option>`).join('')}
+            </select>
+            <input class="assignInput" data-row="${r.row}" placeholder="ผู้รับผิดชอบ" value="${escapeHtml(r.assignee || '')}" />
+          </td>
+          <td><textarea class="noteInput" data-row="${r.row}" placeholder="หมายเหตุ">${escapeHtml(r.note || '')}</textarea></td>
+          <td>
+            <button class="primary saveBtn" data-row="${r.row}">บันทึก</button>
+            <button class="secondary historyBtn" data-id="${escapeHtml(r.request_id)}">ประวัติ</button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('.saveBtn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const row = Number(btn.dataset.row);
+          const source = allRows.find(r => r.row === row);
+          const status = document.querySelector(`.statusSelect[data-row="${row}"]`).value;
+          const assignee = document.querySelector(`.assignInput[data-row="${row}"]`).value.trim();
+          const note = document.querySelector(`.noteInput[data-row="${row}"]`).value.trim();
+          google.script.run.withSuccessHandler(out => {
+            const msg = document.getElementById('adminMsg');
+            msg.textContent = out.success ? 'บันทึกแล้ว' : (out.error || 'บันทึกไม่สำเร็จ');
+            msg.className = 'status ' + (out.success ? 'success' : 'error');
+            if (out.success) loadAllRequests();
+          }).withFailureHandler(e => {
+            document.getElementById('adminMsg').textContent = e.message;
+            document.getElementById('adminMsg').className = 'status error';
+          }).updateRequest({ row, expectedVersion: source.version, status, assignee, note });
+        });
+      });
+
+      document.querySelectorAll('.historyBtn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          google.script.run.withSuccessHandler(out => {
+            const panel = document.getElementById('auditPanel');
+            if (!out.success) { panel.textContent = out.error || 'โหลดประวัติไม่สำเร็จ'; panel.className = 'status error'; return; }
+            if (!out.data.length) { panel.textContent = 'ยังไม่มีประวัติ'; panel.className = 'status'; return; }
+            panel.className = 'status';
+            panel.innerHTML = out.data.map(a => `<div class="timeline-item">${escapeHtml(a.created_at)}: ${escapeHtml(a.actor_email)} ${escapeHtml(a.action)} ${escapeHtml(a.from_status)} -> ${escapeHtml(a.to_status)} ${escapeHtml(a.note || '')}</div>`).join('');
+          }).withFailureHandler(e => {
+            document.getElementById('auditPanel').textContent = e.message;
+            document.getElementById('auditPanel').className = 'status error';
+          }).getAudit(btn.dataset.id);
+        });
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const form = document.getElementById('requestForm');
+      if (form) form.addEventListener('submit', submitRequest);
+      const refresh = document.getElementById('refreshBtn');
+      if (refresh) refresh.addEventListener('click', loadMyRequests);
+    });
+  </script>
 </body>
 </html>
