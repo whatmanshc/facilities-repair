@@ -13,17 +13,13 @@
         <div class="logo">F</div>
         <div><h1 style="margin:0;">อาคารสถานที่</h1><p class="status" style="margin:8px 0 0;">เข้าสู่ระบบด้วยบัญชี @shc.ac.th</p></div>
       </div>
-      <p id="loginMsg" class="status"></p>
+      <div id="g_id_onload" data-client_id="1083917668843-6mbdkj7h7qs38h1mur3vbh3fbde2jh0t.apps.googleusercontent.com" data-callback="handleCredentialResponse" data-auto_prompt="false"></div>
+      <div class="g_id_signin" data-type="standard" data-size="large" data-theme="outline" data-text="signin_with" data-shape="rectangular" data-logo_alignment="left"></div>
+      <p id="loginMsg" class="status" style="margin-top:16px;"></p>
     </div>
   </div>
-  <iframe id="bridge" src="https://script.google.com/macros/s/AKfycbyexk1rRl6tV6k44rrtD8Ikwf2t1G8qW4u8D3kqoBAC5UzpBtnMCTBiulvuCjMaBGD3/exec" style="display:none"></iframe>
+  <iframe id="bridge" src="https://script.google.com/a/macros/shc.ac.th/s/AKfycbyexk1rRl6tV6k44rrtD8Ikwf2t1G8qW4u8D3kqoBAC5UzpBtnMCTBiulvuCjMaBGD3/exec" style="display:none"></iframe>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="auth.js"></script>
-  <script>
-    requireLogin(user => {
-      document.getElementById('loginMsg').textContent = 'เข้าสู่ระบบแล้ว: ' + user.email;
-      document.getElementById('loginMsg').className = 'status success';
-      window.location.replace(user.isAdmin ? 'admin.html' : 'user.html');
-    });
-  </script>
 </body>
 </html>
