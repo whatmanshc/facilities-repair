@@ -1,12 +1,17 @@
-﻿const SPREADSHEET_ID = '1P2ygVUuji7xnfk3O9D9xCjv_IQa6dqIyCJBQBIw8GQY';
+const SPREADSHEET_ID = '1P2ygVUuji7xnfk3O9D9xCjv_IQa6dqIyCJBQBIw8GQY';
 const REQUEST_SHEET = 'Requests';
 const AUDIT_SHEET = 'Audit';
 const ADMIN_EMAIL = 'whatman@shc.ac.th';
-const REQUEST_HEADERS = ['request_id','created_at','requester_email','requester_name','building','floor','room','category','item','detail','urgency','photo_url','status','assignee','note','updated_at','version'];
+const REQUEST_HEADERS = ['request_id','created_at','requester_email','requester_name','building','floor','room','category','item','detail','urgency','photo_url','status','assignee','note','updated_at','version','phone'];
 const AUDIT_HEADERS = ['audit_id','request_id','actor_email','action','from_status','to_status','note','created_at'];
-const CATEGORIES = ['ไฟฟ้า','ประปา','แอร์','อาคาร','ทำความสะอาด'];
-const URGENCIES = ['ปกติ','ด่วน','ด่วนมาก'];
-const STATUSES = ['รับเรื่อง','ตรวจสอบ','กำลังซ่อม','รออะไหล่/ข้อมูล','เสร็จ','ยกเลิก'];
+const WORK_TYPES = {
+  'น้ำ': ['ก๊อกน้ำ', 'ท่อน้ำรั่ว', 'สุขภัณฑ์', 'อ่างล้างหน้า', 'ปั๊มน้ำ', 'อื่นๆ'],
+  'ไฟ': ['หลอดไฟ', 'สวิตช์', 'ปลั๊ก', 'เบรกเกอร์', 'พัดลม', 'อื่นๆ'],
+  'แอร์': ['ไม่เย็น', 'ไม่ทำงาน', 'น้ำหยด', 'มีเสียงดัง', 'รีโมท', 'อื่นๆ'],
+  'อื่นๆ': ['ประตู/หน้าต่าง', 'ฝ้า/ผนัง/พื้น', 'ทำความสะอาด', 'เฟอร์นิเจอร์', 'อื่นๆ']
+};
+const URGENCIES = ['ปกติ', 'ด่วน', 'ด่วนมาก'];
+const STATUSES = ['รับเรื่อง', 'ตรวจสอบ', 'กำลังซ่อม', 'รออะไหล่/ข้อมูล', 'เสร็จ', 'ยกเลิก'];
 
 function ss_() { return SpreadsheetApp.openById(SPREADSHEET_ID); }
 function sheet_(name, headers) {
@@ -16,14 +21,37 @@ function sheet_(name, headers) {
   if (sh.getLastRow() === 0) sh.appendRow(headers);
   return sh;
 }
+function headerRow_(sh) {
+  const lastCol = Math.max(sh.getLastColumn(), 1);
+  const row = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(function(h) { return String(h || '').trim(); });
+  while (row.length && !row[row.length - 1]) row.pop();
+  return row;
+}
+function ensureHeaders_(sh, headers) {
+  const current = headerRow_(sh);
+  if (!current.length) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    return headers.slice();
+  }
+  headers.forEach(function(h) {
+    if (current.indexOf(h) < 0) {
+      current.push(h);
+      sh.getRange(1, current.length).setValue(h);
+    }
+  });
+  return current;
+}
 function rows_(sh) {
   const v = sh.getDataRange().getValues();
   if (v.length < 2) return [];
-  return v.slice(1).map((r, i) => {
+  return v.slice(1).map(function(r, i) {
     const o = { row: i + 2 };
-    v[0].forEach((h, j) => { const val = r[j]; o[h] = val instanceof Date ? val.toISOString() : val; });
+    v[0].forEach(function(h, j) {
+      const val = r[j];
+      o[h] = val instanceof Date ? val.toISOString() : val;
+    });
     return o;
-  }).filter(r => r.request_id);
+  }).filter(function(r) { return r.request_id; });
 }
 function currentUserEmail_() {
   const email = String(Session.getActiveUser().getEmail() || '').toLowerCase();
@@ -47,43 +75,65 @@ function doGet(e) {
   const page = String((e && e.parameter && e.parameter.page) || 'index').toLowerCase();
   if (page === 'admin') {
     const email = currentUserEmail_();
-    if (!isAdmin_(email)) return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;padding:24px;">เฉพาะผู้ดูแลระบบเท่าน</div>');
+    if (!isAdmin_(email)) return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;padding:24px;">เฉพาะผู้ดูแลระบบเท่านั้น</div>');
   }
-  // This deployment uses one self-contained SPA file. Keep the explicit route
-  // checks above, then serve Index for index/user/admin; Admin.html and User.html
-  // do not exist in this project and must not be referenced here.
-  if (!['index', 'user', 'admin'].includes(page)) {
+  if (['index', 'user', 'admin'].indexOf(page) < 0) {
     return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;padding:24px;">ไม่พบหน้าที่ต้องการ</div>');
   }
   const t = HtmlService.createTemplateFromFile('Index');
   t.page = page;
-  return t.evaluate().setTitle('Building');
+  return t.evaluate().setTitle('งานซ่อมบำรุงอาคารสถานที่').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 function include(filename) { return HtmlService.createHtmlOutputFromFile(filename).getContent(); }
 
 function getCurrentUser() {
   const email = currentUserEmail_();
-  return { success: true, email: email, name: email.split('@')[0], isAdmin: isAdmin_(email) };
+  return { success: true, email: email, name: email.split('@')[0], isAdmin: isAdmin_(email), workTypes: WORK_TYPES };
 }
 function listRequests() {
   const email = currentUserEmail_();
   const sh = ss_().getSheetByName(REQUEST_SHEET);
   if (!sh || sh.getLastRow() < 2) return { success: true, data: [] };
-  const rows = rows_(sh).filter(r => isAdmin_(email) ? true : r.requester_email === email);
+  const rows = rows_(sh).filter(function(r) { return isAdmin_(email) ? true : String(r.requester_email || '').toLowerCase() === email; });
   return { success: true, data: rows };
 }
 function addRequest(p) {
   const email = currentUserEmail_();
   const category = clean_(p.category, 40);
-  if (CATEGORIES.indexOf(category) < 0) throw new Error('หมวดไม่ถูกต้อง');
-  const urgency = clean_(p.urgency, 20);
+  const subs = WORK_TYPES[category];
+  if (!subs) throw new Error('หมวดไม่ถูกต้อง');
+  const item = clean_(p.item, 80);
+  if (subs.indexOf(item) < 0) throw new Error('ประเภทไม่ถูกต้อง');
+  const urgency = clean_(p.urgency || 'ปกติ', 20);
   if (URGENCIES.indexOf(urgency) < 0) throw new Error('ความเร่งด่วนไม่ถูกต้อง');
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const sh = sheet_('Requests', REQUEST_HEADERS);
+    const sh = sheet_(REQUEST_SHEET, REQUEST_HEADERS);
+    const headers = ensureHeaders_(sh, REQUEST_HEADERS);
     const id = 'FAC-' + new Date().getTime();
-    sh.appendRow([id, new Date(), email, clean_(p.requester_name, 120) || email, required_(p.building, 'อาคาร', 80), required_(p.floor, 'ชั้น', 20), required_(p.room, 'ห้อง', 40), category, required_(p.item, 'อุปกรณ์/จุดที่เสีย', 120), required_(p.detail, 'รายละเอียด', 1000), urgency, clean_(p.photo_url, 500), 'รับเรื่อง', '', '', new Date(), 1]);
+    const now = new Date();
+    const record = {
+      request_id: id,
+      created_at: now,
+      requester_email: email,
+      requester_name: required_(p.requester_name, 'ชื่อผู้แจ้ง', 120),
+      building: required_(p.building || p.location, 'สถานที่/ห้อง', 120),
+      floor: '-',
+      room: '-',
+      category: category,
+      item: item,
+      detail: required_(p.detail, 'รายละเอียด', 1000),
+      urgency: urgency,
+      photo_url: clean_(p.photo_url, 500),
+      status: 'รับเรื่อง',
+      assignee: '',
+      note: '',
+      updated_at: now,
+      version: 1,
+      phone: required_(p.phone, 'เบอร์โทรศัพท์', 30)
+    };
+    sh.appendRow(headers.map(function(h) { return record[h] == null ? '' : record[h]; }));
     return { success: true, request_id: id };
   } finally { lock.releaseLock(); }
 }
@@ -95,22 +145,43 @@ function updateRequest(p) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const sh = sheet_('Requests', REQUEST_HEADERS);
+    const sh = sheet_(REQUEST_SHEET, REQUEST_HEADERS);
+    const headers = headerRow_(sh);
     const row = Number(p.row);
     if (!Number.isInteger(row) || row < 2 || row > sh.getLastRow()) throw new Error('row ไม่ถูกต้อง');
-    const values = sh.getRange(row, 1, 1, REQUEST_HEADERS.length).getValues()[0];
+    const values = sh.getRange(row, 1, 1, headers.length).getValues()[0];
     const current = {};
-    REQUEST_HEADERS.forEach((h, i) => current[h] = values[i]);
+    headers.forEach(function(h, i) { current[h] = values[i]; });
     if (String(p.expectedVersion || '') !== String(current.version || '')) throw new Error('ข้อมูลเปลี่ยนแล้ว');
     const fromStatus = current.status;
-    values[REQUEST_HEADERS.indexOf('status')] = status;
-    values[REQUEST_HEADERS.indexOf('assignee')] = clean_(p.assignee, 120);
-    values[REQUEST_HEADERS.indexOf('note')] = clean_(p.note, 1000);
-    values[REQUEST_HEADERS.indexOf('updated_at')] = new Date();
-    values[REQUEST_HEADERS.indexOf('version')] = Number(current.version || 0) + 1;
-    sh.getRange(row, 1, 1, REQUEST_HEADERS.length).setValues([values]);
-    const audit = sheet_('Audit', AUDIT_HEADERS);
+    function set_(name, val) { const i = headers.indexOf(name); if (i >= 0) values[i] = val; }
+    set_('status', status);
+    set_('assignee', clean_(p.assignee, 120));
+    set_('note', clean_(p.note, 1000));
+    set_('updated_at', new Date());
+    set_('version', Number(current.version || 0) + 1);
+    sh.getRange(row, 1, 1, headers.length).setValues([values]);
+    const audit = sheet_(AUDIT_SHEET, AUDIT_HEADERS);
     audit.appendRow(['AUD-' + new Date().getTime(), current.request_id, email, 'update', fromStatus, status, clean_(p.note, 1000), new Date()]);
+    return { success: true };
+  } finally { lock.releaseLock(); }
+}
+function deleteRequest(p) {
+  const email = currentUserEmail_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = ss_().getSheetByName(REQUEST_SHEET);
+    if (!sh) throw new Error('ไม่พบรายการ');
+    const headers = headerRow_(sh);
+    const row = Number(p.row);
+    if (!Number.isInteger(row) || row < 2 || row > sh.getLastRow()) throw new Error('row ไม่ถูกต้อง');
+    const values = sh.getRange(row, 1, 1, headers.length).getValues()[0];
+    const current = {};
+    headers.forEach(function(h, i) { current[h] = values[i]; });
+    if (String(current.requester_email || '').toLowerCase() !== email) throw new Error('ลบได้เฉพาะรายการของตนเอง');
+    if (String(p.expectedVersion || '') !== String(current.version || '')) throw new Error('ข้อมูลเปลี่ยนแล้ว');
+    sh.deleteRow(row);
     return { success: true };
   } finally { lock.releaseLock(); }
 }
@@ -122,9 +193,9 @@ function getAudit(requestId) {
   const id = clean_(requestId, 80);
   const v = sh.getDataRange().getValues();
   if (v.length < 2) return { success: true, data: [] };
-  return { success: true, data: v.slice(1).map(r => {
-    const o = {}; v[0].forEach((h, j) => { const val = r[j]; o[h] = val instanceof Date ? val.toISOString() : val; });
+  return { success: true, data: v.slice(1).map(function(r) {
+    const o = {};
+    v[0].forEach(function(h, j) { const val = r[j]; o[h] = val instanceof Date ? val.toISOString() : val; });
     return o;
-  }).filter(r => r.request_id === id) };
+  }).filter(function(r) { return !id || r.request_id === id; }) };
 }
-
