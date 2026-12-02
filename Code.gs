@@ -72,12 +72,16 @@ function required_(v, name, max) {
 }
 
 function doGet(e) {
-  const page = String((e && e.parameter && e.parameter.page) || 'index').toLowerCase();
+  const page = String((e && e.parameter && e.parameter.page) || '').toLowerCase();
   if (page === 'admin') {
-    const email = currentUserEmail_();
-    if (!isAdmin_(email)) return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;padding:24px;">เฉพาะผู้ดูแลระบบเท่านั้น</div>');
+    try {
+      const email = currentUserEmail_();
+      if (!isAdmin_(email)) return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;padding:24px;">เฉพาะผู้ดูแลระบบเท่านั้น</div>');
+    } catch (err) {
+      // ยังไม่ได้ล็อกอิน: แสดงหน้าเข้าสู่ระบบฝั่งเว็บแล้วให้ตรวจใหม่
+    }
   }
-  if (['index', 'user', 'admin'].indexOf(page) < 0) {
+  if (['', 'index', 'user', 'admin'].indexOf(page) < 0) {
     return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;padding:24px;">ไม่พบหน้าที่ต้องการ</div>');
   }
   const t = HtmlService.createTemplateFromFile('Index');

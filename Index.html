@@ -70,6 +70,12 @@
   </header>
   <main>
     <p id="connStatus" class="status">กำลังเชื่อมต่อฐานข้อมูล...</p>
+    <section id="loginView" class="card hidden" style="max-width:480px;margin:24px auto;text-align:center">
+      <h2>🔐 เข้าสู่ระบบ</h2>
+      <p class="meta" style="margin:8px 0 16px">เข้าสู่ระบบด้วยอีเมล Gmail โรงเรียน <strong>@shc.ac.th</strong> ก่อนใช้งาน</p>
+      <p id="loginErr" class="status error" style="min-height:20px"></p>
+      <a id="loginBtn" class="btn btn-primary" href="#">เข้าสู่ระบบด้วย Google</a>
+    </section>
     <section id="userView" class="hidden">
       <section class="card">
         <h2>➕ แจ้งซ่อมบำรุง</h2>
@@ -278,20 +284,34 @@
     });
     $('refreshBtn').onclick = loadMine;
     $('adminRefresh').onclick = loadAll;
-    $('headerSignOut').onclick = function(){ location.href = 'https://accounts.google.com/Logout'; };
+    function showLogin(msg){
+      $('loginView').classList.remove('hidden');
+      $('userView').classList.add('hidden');
+      $('adminView').classList.add('hidden');
+      $('loginErr').textContent = msg || '';
+      $('loginBtn').setAttribute('href', 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(location.href));
+      setConn('ยังไม่ได้เข้าสู่ระบบ', 'error');
+    }
+    $('headerSignOut').onclick = function(){
+      location.href = 'https://accounts.google.com/Logout?continue=' + encodeURIComponent(location.origin + location.pathname);
+    };
     google.script.run.withSuccessHandler(function(u){
       me = u;
       if (u.workTypes) WORK = u.workTypes;
+      $('loginView').classList.add('hidden');
       $('headerUserName').textContent = u.email;
       $('requesterEmail').value = u.email;
       $('requesterName').value = u.name || '';
       $('maintUserName').textContent = u.name || '';
       $('maintUserEmail').textContent = u.email;
-      var adminView = page === 'admin' && u.isAdmin;
+      updateSubType();
+      // ผู้ใช้ทั่วไป -> หน้าแจ้งซ่อม; admin -> หน้าจัดการ (ถ้าไม่บังคับหน้า)
+      var adminView = u.isAdmin && page !== 'user';
       show(adminView ? 'admin' : 'user');
+      setConn('เชื่อมต่อข้อมูลแล้ว', 'success');
       if (adminView) loadAll(); else loadMine();
     }).withFailureHandler(function(e){
-      setConn(e && e.message || String(e), 'error');
+      showLogin('ต้องเข้าสู่ระบบด้วยบัญชี @shc.ac.th' + (e && e.message ? ' (' + e.message + ')' : ''));
     }).getCurrentUser();
   </script>
 </body>
