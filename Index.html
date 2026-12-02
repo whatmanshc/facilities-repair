@@ -119,6 +119,7 @@
                 <option value="อื่น">อื่น</option>
               </select>
             </label>
+            <label>ชั้น<input type="text" id="floor" maxlength="60" placeholder="เช่น ชั้น 2" /></label>
             <label>สถานที่/ห้อง<input type="text" id="location" required maxlength="120" placeholder="เช่น ห้อง 201" /></label>
             <label>งาน (ประเภทงาน)
               <select id="workType" required>
@@ -379,6 +380,7 @@
         building: $('building').value,
         room: $('location').value.trim(),
         location: $('location').value.trim(),
+        floor: $('floor').value.trim() || '-',
         category: $('workType').value,
         item: $('workSubType').value,
         detail: $('details').value.trim(),

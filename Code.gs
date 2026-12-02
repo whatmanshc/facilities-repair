@@ -138,7 +138,7 @@ function addRequest(p) {
       requester_email: email,
       requester_name: isNameNoDigit_(required_(p.requester_name, 'ชื่อผู้แจ้ง', 120), 'ชื่อผู้แจ้ง'),
       building: required_(p.building, 'อาคาร', 120),
-      floor: '-',
+      floor: clean_(p.floor || '-', 60),
       room: required_(p.room || p.location, 'สถานที่/ห้อง', 120),
       category: category,
       item: item,
