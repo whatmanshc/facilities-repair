@@ -121,6 +121,11 @@
         <button id="adminRefresh" class="btn btn-secondary" type="button">🔄 รีเฟรช</button>
       </div>
       <p id="adminMsg" class="status"></p>
+      <div class="form-actions" id="adminFilters" style="margin-bottom:12px">
+        <button type="button" class="btn-status active" data-filter="all">ทั้งหมด (<span id="cntAll">0</span>)</button>
+        <button type="button" class="btn-status" data-filter="notdone">ยังไม่เสร็จ (<span id="cntNotDone">0</span>)</button>
+        <button type="button" class="btn-status" data-filter="done">เสร็จ (<span id="cntDone">0</span>)</button>
+      </div>
       <div style="overflow:auto">
         <table>
           <thead><tr><th class="nowrap">วันที่แจ้ง</th><th>เลขงาน</th><th>ผู้แจ้ง</th><th>สถานที่</th><th>งาน</th><th>รายละเอียด</th><th>สถานะ</th><th>จัดการสถานะ</th></tr></thead>
@@ -213,51 +218,67 @@
         setConn('เชื่อมต่อข้อมูลแล้ว', 'success');
       }).withFailureHandler(function(e){ setConn(e && e.message || String(e), 'error'); }).listRequests();
     }
+    var adminRows = [];
+    var adminFilter = 'all';
+    function isDoneRow(r){ return (r.status || '') === 'เสร็จ'; }
+    function renderAdmin(){
+      var all = adminRows.slice().sort(function(a, b){ return String(whenOf(b)).localeCompare(String(whenOf(a))); });
+      var doneCount = 0; all.forEach(function(r){ if (isDoneRow(r)) doneCount++; });
+      $('cntAll').textContent = all.length;
+      $('cntNotDone').textContent = all.length - doneCount;
+      $('cntDone').textContent = doneCount;
+      Array.prototype.forEach.call($('adminFilters').querySelectorAll('button[data-filter]'), function(b){ b.classList.toggle('active', b.dataset.filter === adminFilter); });
+      var rows = all.filter(function(r){ if (adminFilter === 'done') return isDoneRow(r); if (adminFilter === 'notdone') return !isDoneRow(r); return true; });
+      $('allRows').innerHTML = rows.map(function(r){
+        var status = r.status || 'รับเรื่อง';
+        var btns = STATUS_FLOW.map(function(s){
+          var cur = status === s;
+          return '<button type="button" class="btn-status' + (cur ? ' active' : '') + '" data-row="' + Number(r.row) + '" data-version="' + esc(r.version) + '" data-status="' + esc(s) + '"' + (cur ? ' disabled' : '') + '>' + esc(s) + '</button>';
+        }).join('');
+        return '<tr>' +
+          '<td class="nowrap">' + fmtDate(r.created_at) + '</td>' +
+          '<td>' + esc(r.request_id) + '</td>' +
+          '<td>' + esc(r.requester_name) + '<br><span class="meta">' + esc(r.requester_email) + '</span><br><span class="meta">📞 ' + esc(r.phone || '-') + '</span></td>' +
+          '<td>' + esc(r.building) + '</td>' +
+          '<td>' + esc(r.category) + ' — ' + esc(r.item) + '</td>' +
+          '<td>' + esc(r.detail) + '</td>' +
+          '<td><span class="status-pill ' + statusClass(status) + '">' + esc(status) + '</span></td>' +
+          '<td><div class="status-btns">' + btns + '</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top:6px" data-id="' + esc(r.request_id) + '">ประวัติ</button></td>' +
+        '</tr>';
+      }).join('') || '<tr><td colspan="8">ยังไม่มีรายการ</td></tr>';
+      Array.prototype.forEach.call($('allRows').querySelectorAll('button[data-status]'), function(b){
+        b.onclick = function(){
+          $('adminMsg').textContent = 'กำลังอัปเดตสถานะ...'; $('adminMsg').className = 'status';
+          google.script.run.withSuccessHandler(function(res){
+            if (!res || !res.success) { $('adminMsg').textContent = (res && res.error) || 'อัปเดตไม่สำเร็จ'; $('adminMsg').className = 'status error'; return; }
+            $('adminMsg').textContent = 'อัปเดตสถานะเป็น "' + b.dataset.status + '" แล้ว'; $('adminMsg').className = 'status success';
+            loadAll();
+          }).withFailureHandler(function(e){
+            $('adminMsg').textContent = e && e.message || String(e); $('adminMsg').className = 'status error';
+          }).updateRequest({ row: Number(b.dataset.row), expectedVersion: b.dataset.version, status: b.dataset.status });
+        };
+      });
+      Array.prototype.forEach.call($('allRows').querySelectorAll('button[data-id]'), function(b){
+        b.onclick = function(){
+          google.script.run.withSuccessHandler(function(res){
+            $('audit').innerHTML = ((res && res.data) || []).map(function(a){
+              return '<div class="status">' + fmtDate(a.created_at) + ' · ' + esc(a.actor_email) + ' · ' + esc(a.from_status) + ' → ' + esc(a.to_status) + ' · ' + esc(a.note || '') + '</div>';
+            }).join('') || 'ยังไม่มีประวัติ';
+          }).withFailureHandler(function(e){ $('audit').textContent = e && e.message || String(e); }).getAudit(b.dataset.id);
+        };
+      });
+    }
     function loadAll(){
       google.script.run.withSuccessHandler(function(o){
         if (!o || !o.success) { $('adminMsg').textContent = (o && o.error) || 'โหลดไม่สำเร็จ'; $('adminMsg').className = 'status error'; return; }
-        var rows = (o.data || []).slice().sort(function(a, b){ return String(whenOf(b)).localeCompare(String(whenOf(a))); });
-        $('allRows').innerHTML = rows.map(function(r){
-          var status = r.status || 'รับเรื่อง';
-          var btns = STATUS_FLOW.map(function(s){
-            var cur = status === s;
-            return '<button type="button" class="btn-status' + (cur ? ' active' : '') + '" data-row="' + Number(r.row) + '" data-version="' + esc(r.version) + '" data-status="' + esc(s) + '"' + (cur ? ' disabled' : '') + '>' + esc(s) + '</button>';
-          }).join('');
-          return '<tr>' +
-            '<td class="nowrap">' + fmtDate(r.created_at) + '</td>' +
-            '<td>' + esc(r.request_id) + '</td>' +
-            '<td>' + esc(r.requester_name) + '<br><span class="meta">' + esc(r.requester_email) + '</span><br><span class="meta">📞 ' + esc(r.phone || '-') + '</span></td>' +
-            '<td>' + esc(r.building) + '</td>' +
-            '<td>' + esc(r.category) + ' — ' + esc(r.item) + '</td>' +
-            '<td>' + esc(r.detail) + '</td>' +
-            '<td><span class="status-pill ' + statusClass(status) + '">' + esc(status) + '</span></td>' +
-            '<td><div class="status-btns">' + btns + '</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top:6px" data-id="' + esc(r.request_id) + '">ประวัติ</button></td>' +
-          '</tr>';
-        }).join('') || '<tr><td colspan="8">ยังไม่มีรายการ</td></tr>';
+        adminRows = o.data || [];
         setConn('เชื่อมต่อข้อมูลแล้ว', 'success');
-        Array.prototype.forEach.call($('allRows').querySelectorAll('button[data-status]'), function(b){
-          b.onclick = function(){
-            $('adminMsg').textContent = 'กำลังอัปเดตสถานะ...'; $('adminMsg').className = 'status';
-            google.script.run.withSuccessHandler(function(res){
-              if (!res || !res.success) { $('adminMsg').textContent = (res && res.error) || 'อัปเดตไม่สำเร็จ'; $('adminMsg').className = 'status error'; return; }
-              $('adminMsg').textContent = 'อัปเดตสถานะเป็น "' + b.dataset.status + '" แล้ว'; $('adminMsg').className = 'status success';
-              loadAll();
-            }).withFailureHandler(function(e){
-              $('adminMsg').textContent = e && e.message || String(e); $('adminMsg').className = 'status error';
-            }).updateRequest({ row: Number(b.dataset.row), expectedVersion: b.dataset.version, status: b.dataset.status });
-          };
-        });
-        Array.prototype.forEach.call($('allRows').querySelectorAll('button[data-id]'), function(b){
-          b.onclick = function(){
-            google.script.run.withSuccessHandler(function(res){
-              $('audit').innerHTML = ((res && res.data) || []).map(function(a){
-                return '<div class="status">' + fmtDate(a.created_at) + ' · ' + esc(a.actor_email) + ' · ' + esc(a.from_status) + ' → ' + esc(a.to_status) + ' · ' + esc(a.note || '') + '</div>';
-              }).join('') || 'ยังไม่มีประวัติ';
-            }).withFailureHandler(function(e){ $('audit').textContent = e && e.message || String(e); }).getAudit(b.dataset.id);
-          };
-        });
+        renderAdmin();
       }).withFailureHandler(function(e){ setConn(e && e.message || String(e), 'error'); }).listRequests();
     }
+    Array.prototype.forEach.call(document.querySelectorAll('#adminFilters button[data-filter]'), function(b){
+      b.onclick = function(){ adminFilter = b.dataset.filter; renderAdmin(); };
+    });
     $('workType').addEventListener('change', updateSubType);
     updateSubType();
     $('repairForm').addEventListener('submit', function(e){
