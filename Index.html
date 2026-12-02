@@ -220,6 +220,7 @@
       $('maintList').innerHTML = mine.map(function(r){
         var status = r.status || 'รับเรื่อง';
         return '<div class="booking-item"><div class="room-badge">' + esc(r.category || '') + '</div><div class="details">' +
+          '<div class="meta">🎫 เลขแจ้งซ่อม: <strong>' + esc(r.request_id || '-') + '</strong></div>' +
           '<strong>' + esc(r.building || '') + '</strong>' +
           '<div class="meta">📅 ' + esc(whenOf(r)) + '</div>' +
           '<div class="meta">👤 ' + esc(r.requester_name) + ' &nbsp; ✉️ ' + esc(r.requester_email) + '</div>' +
