@@ -214,9 +214,16 @@
       return d.toLocaleString('th-TH', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
     function whenOf(r){ return r.created_at || r.updated_at || ''; }
+    function statusOf(r){ return r.status || 'รับเรื่อง'; }
+    function isDoneStatus(s){ return s === 'เสร็จ' || s === 'เรียบร้อย'; }
     function renderMine(rows){
       var mine = (rows || []).filter(function(r){ return String(r.requester_email || '').toLowerCase() === me.email; });
-      mine.sort(function(a,b){ return String(whenOf(b)).localeCompare(String(whenOf(a))); });
+      // ยังไม่เสร็จ (รับเรื่อง/กำลังซ่อม) ด้านบน, เสร็จ ด้านล่าง; ในกลุ่มเรียงวันล่าสุดก่อน
+      mine.sort(function(a,b){
+        var da = isDoneStatus(statusOf(a)) ? 1 : 0, db = isDoneStatus(statusOf(b)) ? 1 : 0;
+        if (da !== db) return da - db;
+        return String(whenOf(b)).localeCompare(String(whenOf(a)));
+      });
       if (!mine.length) { $('maintList').innerHTML = '<p class="empty">ยังไม่มีงานซ่อมบำรุงของคุณ</p>'; return; }
       $('maintList').innerHTML = mine.map(function(r){
         var status = r.status || 'รับเรื่อง';
@@ -230,7 +237,7 @@
           '<div class="meta">📝 ' + esc(r.detail) + '</div>' +
           '<div class="meta">สถานะ: <span style="color:' + statusColor(status) + ';font-weight:600;">' + esc(status) + '</span></div>' +
           (r.note ? '<div class="meta">📌 หมายเหตุ: ' + esc(r.note) + '</div>' : '') +
-          '<div class="booking-actions"><button type="button" class="btn btn-danger btn-sm" data-row="' + Number(r.row) + '" data-version="' + esc(r.version) + '">🗑️ ลบ</button></div>' +
+          (isDoneStatus(statusOf(r)) ? '' : '<div class="booking-actions"><button type="button" class="btn btn-danger btn-sm" data-row="' + Number(r.row) + '" data-version="' + esc(r.version) + '">🗑️ ลบ</button></div>') +
           '</div></div>';
       }).join('');
       Array.prototype.forEach.call($('maintList').querySelectorAll('button[data-row]'), function(btn){
