@@ -51,7 +51,7 @@
     .status-pill.cancel{background:#e2e8f0;color:#64748b}
     /* status controls: แถวเดียวแนวนอน, equal width, responsive ไม่ล้น; คงสี/active/disabled + logic เดิม */
     .status-btns{display:flex;flex-direction:row;flex-wrap:nowrap;gap:8px;margin-top:8px;align-items:stretch;width:100%}
-    .btn-status{flex:1 1 0;min-width:0;padding:7px 10px;font-size:.82rem;line-height:1.25;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text);cursor:pointer;font-family:inherit;white-space:nowrap;text-align:center;transition:background .12s,border-color .12s}
+    .btn-status{flex:1 1 0;min-width:0;padding:7px 8px;font-size:.82rem;line-height:1.25;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text);cursor:pointer;font-family:inherit;white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:none;text-align:center;transition:background .12s,border-color .12s}
     .btn-status:hover:not(:disabled){background:var(--secondary);border-color:var(--muted)}
     .btn-status.active{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);font-weight:700}
     .btn-status:disabled{cursor:default;opacity:.85}
