@@ -63,8 +63,8 @@
     <p class="subtitle">ระบบแจ้งซ่อมบำรุงออนไลน์ — น้ำ ไฟ แอร์ และอื่นๆ</p>
     <div class="user-bar">
       <span id="headerUserName"></span>
-      <a id="adminLink" href="?page=admin" class="btn btn-secondary btn-sm hidden">🛠️ จัดการ</a>
-      <a id="formLink" href="?page=user" class="btn btn-secondary btn-sm hidden">➕ แจ้งซ่อม</a>
+      <a id="adminLink" href="javascript:void(0)" class="btn btn-secondary btn-sm hidden">🛠️ จัดการ</a>
+      <a id="formLink" href="javascript:void(0)" class="btn btn-secondary btn-sm hidden">➕ แจ้งซ่อม</a>
       <button id="headerSignOut" class="btn btn-secondary btn-sm" type="button">ออกจากระบบ</button>
     </div>
   </header>
@@ -75,6 +75,7 @@
       <p class="meta" style="margin:8px 0 16px">เข้าสู่ระบบด้วยอีเมล Gmail โรงเรียน <strong>@shc.ac.th</strong> ก่อนใช้งาน</p>
       <p id="loginErr" class="status error" style="min-height:20px"></p>
       <a id="loginBtn" class="btn btn-primary" href="#">เข้าสู่ระบบด้วย Google</a>
+      <button id="loginRetry" type="button" class="btn btn-secondary" style="margin-top:8px">🔄 ตรวจสอบใหม่</button>
     </section>
     <section id="userView" class="hidden">
       <section class="card">
@@ -149,6 +150,8 @@
     function $(id){ return document.getElementById(id); }
     function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
     function show(which){
+      // เชื่อมหน้า: ซ่อนหน้า login เมื่อเข้าแอปแล้ว, แสดงหน้าเดียว, เชื่อม nav ตาม role
+      $('loginView').classList.add('hidden');
       $('userView').classList.toggle('hidden', which !== 'user');
       $('adminView').classList.toggle('hidden', which !== 'admin');
       if (me && me.isAdmin) {
@@ -156,6 +159,16 @@
         $('formLink').classList.toggle('hidden', which !== 'admin');
       }
     }
+    // เชื่อมหน้าแบบ single-page: ไม่ใช้ relative link ใน iframe (Apps Script ฝังใน iframe base ต่างกัน)
+    function routeTo(which){
+      if (which === 'admin' && !(me && me.isAdmin)) which = 'user';
+      show(which);
+      if (which === 'admin') loadAll(); else loadMine();
+    }
+    (function(){
+      var a=document.getElementById('adminLink'); if(a) a.onclick = function(e){ e.preventDefault(); routeTo('admin'); };
+      var f=document.getElementById('formLink'); if(f) f.onclick = function(e){ e.preventDefault(); routeTo('user'); };
+    })();
     function setConn(text, kind){ var el = $('connStatus'); el.textContent = text; el.className = 'status' + (kind ? ' ' + kind : ''); }
     function updateSubType(){
       var subs = WORK[$('workType').value] || [];
@@ -315,6 +328,11 @@
     });
     $('refreshBtn').onclick = loadMine;
     $('adminRefresh').onclick = loadAll;
+    function recheckAuth(){
+      // กลับมาจาก Google sign-in แล้ว ลองต่อ session ใหม่
+      try { $('loginErr').textContent = 'กำลังตรวจสอบการเชื่อมต่อ...'; } catch(e) {}
+      location.reload();
+    }
     function showLogin(msg){
       $('loginView').classList.remove('hidden');
       $('userView').classList.add('hidden');
@@ -323,6 +341,7 @@
       $('loginBtn').setAttribute('href', 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(location.href));
       setConn('ยังไม่ได้เข้าสู่ระบบ', 'error');
     }
+    (function(){ var b=document.getElementById('loginRetry'); if(b) b.onclick = recheckAuth; })();
     $('headerSignOut').onclick = function(){
       location.href = 'https://accounts.google.com/Logout?continue=' + encodeURIComponent(location.origin + location.pathname);
     };
