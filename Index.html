@@ -222,7 +222,7 @@
         return '<div class="booking-item"><div class="room-badge">' + esc(r.category || '') + '</div><div class="details">' +
           '<div class="meta">🎫 เลขแจ้งซ่อม: <strong>' + esc(r.request_id || '-') + '</strong></div>' +
           '<strong>' + esc(r.building || '') + '</strong>' +
-          '<div class="meta">📅 ' + esc(whenOf(r)) + '</div>' +
+          '<div class="meta">📅 ' + fmtDate(whenOf(r)) + '</div>' +
           '<div class="meta">👤 ' + esc(r.requester_name) + ' &nbsp; ✉️ ' + esc(r.requester_email) + '</div>' +
           '<div class="meta">📞 ' + esc(r.phone || 'ไม่ระบุ') + '</div>' +
           '<div class="meta">🔧 งาน: ' + esc(r.category) + ' — ' + esc(r.item) + '</div>' +
