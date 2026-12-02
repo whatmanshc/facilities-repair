@@ -339,15 +339,18 @@
     });
     $('refreshBtn').onclick = loadMine;
     $('adminRefresh').onclick = loadAll;
-    // URL แอปจริง (outer) ไม่ใช่ URL ภายใน iframe — กัน Google ?continue= พัง (HTTP 400)
+    // URL แอปจริง (stable /exec) — ไม่ใช้ iframe ชั่วคราว script.googleusercontent.com/userCodeAppPanel (กัน OAuth loop + 400)
+    var APP_URL = 'https://script.google.com/a/macros/shc.ac.th/s/AKfycbxj6xnqvsNp1tiM7FU_ItwaTPaoP8f7OU4kg4sxCYuI4RquJ3zHMcGi07GRQTvp-M-bXw/exec';
+    function badContinueUrl(u){ return !u || /script\.googleusercontent\.com|userCodeAppPanel|createOAuthDialog/.test(String(u)); }
     function outerAppUrl(){
-      try { if (window.top && window.top.location && window.top.location.href) return window.top.location.href; } catch(e) {}
-      if (document.referrer) return document.referrer;
-      return location.href;
+      try { var t = window.top.location.href; if (!badContinueUrl(t)) return t; } catch(e) {}
+      if (!badContinueUrl(document.referrer)) return document.referrer;
+      if (!badContinueUrl(location.href)) return location.href;
+      return APP_URL;
     }
     function goAccountChooser(){
-      // เลือก/ยืนยันบัญชี @shc.ac.th; ไม่ logout Google ทั้ง session; ไม่ใช้ accounts.google.com/Logout
-      var url = 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(outerAppUrl());
+      // เลือก/ยืนยันบัญชี @shc.ac.th; continue = stable Building /exec; ไม่ logout Google; ไม่ใช้ accounts.google.com/Logout
+      var url = 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(APP_URL);
       try { window.top.location.href = url; } catch(e) { location.href = url; }
     }
     function recheckAuth(){
