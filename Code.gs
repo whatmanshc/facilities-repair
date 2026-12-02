@@ -1,4 +1,4 @@
-const SPREADSHEET_ID = '1P2ygVUuji7xnfk3O9D9xCjv_IQa6dqIyCJBQBIw8GQY';
+﻿const SPREADSHEET_ID = '1P2ygVUuji7xnfk3O9D9xCjv_IQa6dqIyCJBQBIw8GQY';
 const REQUEST_SHEET = 'Requests';
 const AUDIT_SHEET = 'Audit';
 const ADMIN_EMAIL = 'whatman@shc.ac.th';
@@ -47,10 +47,17 @@ function doGet(e) {
   const page = String((e && e.parameter && e.parameter.page) || 'index').toLowerCase();
   if (page === 'admin') {
     const email = currentUserEmail_();
-    if (!isAdmin_(email)) return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;padding:24px;">เฉพาะผู้ดูแลระบบเท่านั้น</div>');
+    if (!isAdmin_(email)) return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;padding:24px;">เฉพาะผู้ดูแลระบบเท่าน</div>');
   }
-  const file = page === 'admin' ? 'Admin' : page === 'user' ? 'User' : 'Index';
-  return HtmlService.createTemplateFromFile(file).evaluate().setTitle('อาคารสถานที่');
+  // This deployment uses one self-contained SPA file. Keep the explicit route
+  // checks above, then serve Index for index/user/admin; Admin.html and User.html
+  // do not exist in this project and must not be referenced here.
+  if (!['index', 'user', 'admin'].includes(page)) {
+    return HtmlService.createHtmlOutput('<div style="font-family:sans-serif;padding:24px;">ไม่พบหน้าที่ต้องการ</div>');
+  }
+  const t = HtmlService.createTemplateFromFile('Index');
+  t.page = page;
+  return t.evaluate().setTitle('Building');
 }
 function include(filename) { return HtmlService.createHtmlOutputFromFile(filename).getContent(); }
 
@@ -60,7 +67,8 @@ function getCurrentUser() {
 }
 function listRequests() {
   const email = currentUserEmail_();
-  const sh = sheet_('Requests', REQUEST_HEADERS);
+  const sh = ss_().getSheetByName(REQUEST_SHEET);
+  if (!sh || sh.getLastRow() < 2) return { success: true, data: [] };
   const rows = rows_(sh).filter(r => isAdmin_(email) ? true : r.requester_email === email);
   return { success: true, data: rows };
 }
@@ -109,7 +117,8 @@ function updateRequest(p) {
 function getAudit(requestId) {
   const email = currentUserEmail_();
   if (!isAdmin_(email)) throw new Error('เฉพาะ admin');
-  const sh = sheet_('Audit', AUDIT_HEADERS);
+  const sh = ss_().getSheetByName(AUDIT_SHEET);
+  if (!sh || sh.getLastRow() < 2) return { success: true, data: [] };
   const id = clean_(requestId, 80);
   const v = sh.getDataRange().getValues();
   if (v.length < 2) return { success: true, data: [] };
@@ -118,3 +127,4 @@ function getAudit(requestId) {
     return o;
   }).filter(r => r.request_id === id) };
 }
+
