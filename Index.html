@@ -45,11 +45,13 @@
     .status-pill.repairing{background:#dbeafe;color:#1d4ed8}
     .status-pill.done{background:#dcfce7;color:#15803d}
     .status-pill.cancel{background:#e2e8f0;color:#64748b}
-    .status-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-    .btn-status{padding:5px 10px;font-size:.8rem;border-radius:8px;border:1px solid var(--border);background:#fff;cursor:pointer;font-family:inherit;white-space:nowrap}
-    .btn-status:hover:not(:disabled){background:var(--secondary)}
+    /* status controls: แถวเดียวแนวนอน, equal width, responsive ไม่ล้น; คงสี/active/disabled + logic เดิม */
+    .status-btns{display:flex;flex-direction:row;flex-wrap:nowrap;gap:8px;margin-top:8px;align-items:stretch;width:100%}
+    .btn-status{flex:1 1 0;min-width:0;padding:7px 10px;font-size:.82rem;line-height:1.25;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text);cursor:pointer;font-family:inherit;white-space:nowrap;text-align:center;transition:background .12s,border-color .12s}
+    .btn-status:hover:not(:disabled){background:var(--secondary);border-color:var(--muted)}
     .btn-status.active{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);font-weight:700}
     .btn-status:disabled{cursor:default;opacity:.85}
+    @media(max-width:640px){ .status-btns{flex-wrap:wrap;gap:6px} .btn-status{flex:1 1 30%;white-space:normal;padding:7px 6px;font-size:.78rem} }
     .nowrap{white-space:nowrap}
     .hidden{display:none}
     .login-container{max-width:480px;margin:24px auto;text-align:center;padding:28px 24px}
