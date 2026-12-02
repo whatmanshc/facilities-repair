@@ -328,23 +328,42 @@
     });
     $('refreshBtn').onclick = loadMine;
     $('adminRefresh').onclick = loadAll;
+    // URL แอปจริง (outer) ไม่ใช่ URL ภายใน iframe — กัน Google ?continue= พัง (HTTP 400)
+    function outerAppUrl(){
+      try { if (window.top && window.top.location && window.top.location.href) return window.top.location.href; } catch(e) {}
+      if (document.referrer) return document.referrer;
+      return location.href;
+    }
+    function goAccountChooser(){
+      // เลือก/ยืนยันบัญชี @shc.ac.th; ไม่ logout Google ทั้ง session; ไม่ใช้ accounts.google.com/Logout
+      var url = 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(outerAppUrl());
+      try { window.top.location.href = url; } catch(e) { location.href = url; }
+    }
     function recheckAuth(){
-      // กลับมาจาก Google sign-in แล้ว ลองต่อ session ใหม่
       try { $('loginErr').textContent = 'กำลังตรวจสอบการเชื่อมต่อ...'; } catch(e) {}
-      location.reload();
+      me = null;
+      checkAuth();
     }
     function showLogin(msg){
       $('loginView').classList.remove('hidden');
       $('userView').classList.add('hidden');
       $('adminView').classList.add('hidden');
       $('loginErr').textContent = msg || '';
-      $('loginBtn').setAttribute('href', 'https://accounts.google.com/AccountChooser?continue=' + encodeURIComponent(location.href));
+      $('loginBtn').setAttribute('href', 'javascript:void(0)');
+      $('loginBtn').onclick = function(e){ e.preventDefault(); goAccountChooser(); };
       setConn('ยังไม่ได้เข้าสู่ระบบ', 'error');
     }
     (function(){ var b=document.getElementById('loginRetry'); if(b) b.onclick = recheckAuth; })();
-    $('headerSignOut').onclick = function(){
-      location.href = 'https://accounts.google.com/Logout?continue=' + encodeURIComponent(location.origin + location.pathname);
-    };
+    // ออกจากระบบ: ออกจากแอปเท่านั้น ไม่เรียก Google Logout (กัน 400) แล้วกลับหน้าเข้าใช้
+    function appSignOut(){
+      me = null;
+      $('userView').classList.add('hidden');
+      $('adminView').classList.add('hidden');
+      $('headerUserName').textContent = '';
+      showLogin('ออกจากระบบแล้ว เลือกบัญชี @shc.ac.th เพื่อเข้าอีกครั้ง');
+    }
+    $('headerSignOut').onclick = appSignOut;
+    function checkAuth(){
     google.script.run.withSuccessHandler(function(u){
       me = u;
       if (u.workTypes) WORK = u.workTypes;
@@ -363,6 +382,8 @@
     }).withFailureHandler(function(e){
       showLogin('ต้องเข้าสู่ระบบด้วยบัญชี @shc.ac.th' + (e && e.message ? ' (' + e.message + ')' : ''));
     }).getCurrentUser();
+    }
+    checkAuth();
   </script>
 </body>
 </html>
