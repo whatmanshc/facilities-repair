@@ -1,7 +1,7 @@
 const SPREADSHEET_ID = '1P2ygVUuji7xnfk3O9D9xCjv_IQa6dqIyCJBQBIw8GQY';
 const REQUEST_SHEET = 'Requests';
 const AUDIT_SHEET = 'Audit';
-const ADMIN_EMAIL = 'whatman@shc.ac.th';
+const ADMINS = ['whatman@shc.ac.th', 'wilawan_c@shc.ac.th'];
 // E=building(อาคาร), F=room(สถานที่/ห้อง), G=floor
 const REQUEST_HEADERS = ['request_id','created_at','requester_email','requester_name','building','room','floor','category','item','detail','urgency','photo_url','status','assignee','note','updated_at','version','phone'];
 const AUDIT_HEADERS = ['audit_id','request_id','actor_email','action','from_status','to_status','note','created_at'];
@@ -72,7 +72,7 @@ function currentUserEmail_() {
   if (/\d/.test(localName)) throw new Error('ไม่อนุญาตให้เข้าใช้งานบัญชีที่ชื่อมีตัวเลข');
   return email;
 }
-function isAdmin_(email) { return email === ADMIN_EMAIL; }
+function isAdmin_(email) { return ADMINS.indexOf(email) >= 0; }
 function clean_(v, max) {
   let s = String(v == null ? '' : v).trim();
   if (/^[=+\-@]/.test(s)) s = "'" + s;
