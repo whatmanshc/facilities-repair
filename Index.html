@@ -52,6 +52,10 @@
     .btn-status:disabled{cursor:default;opacity:.85}
     .nowrap{white-space:nowrap}
     .hidden{display:none}
+    .login-container{max-width:480px;margin:24px auto;text-align:center;padding:28px 24px}
+    .login-container h1{font-size:1.4rem;color:var(--primary);font-weight:700;margin:8px 0 2px}
+    .login-container h2{margin-top:18px}
+    .hint{color:var(--muted);margin:8px 0 16px;font-size:.95rem}
     footer{text-align:center;color:var(--muted);font-size:.85rem;padding:8px}
     @media(max-width:640px){body{padding:12px 8px} header h1{font-size:1.3rem} .form-grid,.booking-item{grid-template-columns:1fr} .btn{width:100%} .room-badge{max-width:none}}
   </style>
@@ -70,12 +74,19 @@
   </header>
   <main>
     <p id="connStatus" class="status">กำลังเชื่อมต่อฐานข้อมูล...</p>
-    <section id="loginView" class="card hidden" style="max-width:480px;margin:24px auto;text-align:center">
-      <h2>🔐 เข้าสู่ระบบ</h2>
-      <p class="meta" style="margin:8px 0 16px">เข้าสู่ระบบด้วยอีเมล Gmail โรงเรียน <strong>@shc.ac.th</strong> ก่อนใช้งาน</p>
-      <p id="loginErr" class="status error" style="min-height:20px"></p>
-      <a id="loginBtn" class="btn btn-primary" href="#">เข้าสู่ระบบด้วย Google</a>
-      <button id="loginRetry" type="button" class="btn btn-secondary" style="margin-top:8px">🔄 ตรวจสอบใหม่</button>
+    <section id="loginView" class="hidden">
+      <div class="login-container card">
+        <div class="header-logo"><img src="https://whatmanshc.github.io/meeting-room-booking/logo_small.png" alt="โลโก้โรงเรียน" /></div>
+        <h1>🛠️ งานซ่อมบำรุงอาคารสถานที่</h1>
+        <p class="subtitle">โรงเรียนพระหฤทัยคอนแวน์</p>
+        <div id="loginSection">
+          <h2>เข้าสู่ระบบ</h2>
+          <p class="hint">กรุณาเข้าสู่ระบบด้วยบัญชี @shc.ac.th เท่านั้น</p>
+          <p id="loginErr" class="status error" style="min-height:20px"></p>
+          <a id="loginBtn" class="btn btn-primary" href="javascript:void(0)">เข้าสู่ระบบด้วย Google</a>
+          <button id="loginRetry" type="button" class="btn btn-secondary" style="margin-top:8px">🔄 ตรวจสอบใหม่</button>
+        </div>
+      </div>
     </section>
     <section id="userView" class="hidden">
       <section class="card">
