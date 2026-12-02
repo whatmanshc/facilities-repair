@@ -171,7 +171,7 @@
     function statusClass(status){
       if (status === 'เสร็จ' || status === 'เรียบร้อย') return 'done';
       if (status === 'กำลังซ่อม') return 'repairing';
-      if (status === 'ยกเลิก') return 'cancel';
+      if (status === 'ยกเลิก' || status === 'ไม่เรียบร้อย' || status === 'รอเคลม' || status === 'รอเบิก') return 'cancel';
       return 'received';
     }
     function fmtDate(v){
@@ -220,7 +220,7 @@
     }
     var adminRows = [];
     var adminFilter = 'all';
-    function isDoneRow(r){ return (r.status || '') === 'เสร็จ'; }
+    function isDoneRow(r){ var s = r.status || ''; return s === 'เสร็จ' || s === 'เรียบร้อย'; }
     function renderAdmin(){
       var all = adminRows.slice().sort(function(a, b){ return String(whenOf(b)).localeCompare(String(whenOf(a))); });
       var doneCount = 0; all.forEach(function(r){ if (isDoneRow(r)) doneCount++; });
@@ -233,7 +233,7 @@
         var status = r.status || 'รับเรื่อง';
         var btns = STATUS_FLOW.map(function(s){
           var cur = status === s;
-          return '<button type="button" class="btn-status' + (cur ? ' active' : '') + '" data-row="' + Number(r.row) + '" data-version="' + esc(r.version) + '" data-status="' + esc(s) + '"' + (cur ? ' disabled' : '') + '>' + esc(s) + '</button>';
+          return '<button type="button" class="btn-status' + (cur ? ' active' : '') + '" data-row="' + Number(r.row) + '" data-version="' + esc(r.version) + '" data-status="' + esc(s) + '" data-rid="' + esc(r.request_id) + '"' + (cur ? ' disabled' : '') + '>' + esc(s) + '</button>';
         }).join('');
         return '<tr>' +
           '<td class="nowrap">' + fmtDate(r.created_at) + '</td>' +
@@ -249,13 +249,21 @@
       Array.prototype.forEach.call($('allRows').querySelectorAll('button[data-status]'), function(b){
         b.onclick = function(){
           $('adminMsg').textContent = 'กำลังอัปเดตสถานะ...'; $('adminMsg').className = 'status';
+          var wantStatus = b.dataset.status, rid = b.dataset.rid, rowNo = Number(b.dataset.row);
           google.script.run.withSuccessHandler(function(res){
             if (!res || !res.success) { $('adminMsg').textContent = (res && res.error) || 'อัปเดตไม่สำเร็จ'; $('adminMsg').className = 'status error'; return; }
-            $('adminMsg').textContent = 'อัปเดตสถานะเป็น "' + b.dataset.status + '" แล้ว'; $('adminMsg').className = 'status success';
-            loadAll();
+            // write-verify: ดึงรายการใหม่แล้วเช็คว่าสถานะเปลี่ยนจริง
+            loadAll(function(rows){
+              var verified = !!rows && rows.some(function(r){
+                var matchRow = (Number(r.row) === rowNo) || (rid && r.request_id === rid);
+                return matchRow && (r.status || '') === wantStatus;
+              });
+              if (verified) { $('adminMsg').textContent = 'อัปเดตสถานะเป็น "' + wantStatus + '" แล้ว'; $('adminMsg').className = 'status success'; }
+              else { $('adminMsg').textContent = '⚠ เปลี่ยนแล้วแต่ยืนยันไม่ได้ กรุณารีเฟรช'; $('adminMsg').className = 'status error'; }
+            });
           }).withFailureHandler(function(e){
             $('adminMsg').textContent = e && e.message || String(e); $('adminMsg').className = 'status error';
-          }).updateRequest({ row: Number(b.dataset.row), expectedVersion: b.dataset.version, status: b.dataset.status });
+          }).updateRequest({ row: rowNo, expectedVersion: b.dataset.version, status: wantStatus });
         };
       });
       Array.prototype.forEach.call($('allRows').querySelectorAll('button[data-id]'), function(b){
@@ -268,13 +276,14 @@
         };
       });
     }
-    function loadAll(){
+    function loadAll(then){
       google.script.run.withSuccessHandler(function(o){
-        if (!o || !o.success) { $('adminMsg').textContent = (o && o.error) || 'โหลดไม่สำเร็จ'; $('adminMsg').className = 'status error'; return; }
+        if (!o || !o.success) { $('adminMsg').textContent = (o && o.error) || 'โหลดไม่สำเร็จ'; $('adminMsg').className = 'status error'; if (then) then(null); return; }
         adminRows = o.data || [];
         setConn('เชื่อมต่อข้อมูลแล้ว', 'success');
         renderAdmin();
-      }).withFailureHandler(function(e){ setConn(e && e.message || String(e), 'error'); }).listRequests();
+        if (then) then(adminRows);
+      }).withFailureHandler(function(e){ setConn(e && e.message || String(e), 'error'); if (then) then(null); }).listRequests();
     }
     Array.prototype.forEach.call(document.querySelectorAll('#adminFilters button[data-filter]'), function(b){
       b.onclick = function(){ adminFilter = b.dataset.filter; renderAdmin(); };
@@ -292,6 +301,7 @@
         phone: $('phone').value.trim(),
         urgency: 'ปกติ'
       };
+      if (/\d/.test(payload.requester_name)) { $('formMsg').textContent = '❌ ชื่อผู้แจ้งต้องไม่มีตัวเลข'; $('formMsg').className = 'status error'; return; }
       $('formMsg').textContent = 'กำลังส่งข้อมูล...'; $('formMsg').className = 'status';
       google.script.run.withSuccessHandler(function(o){
         if (!o || !o.success) { $('formMsg').textContent = (o && o.error) || 'ส่งไม่สำเร็จ'; $('formMsg').className = 'status error'; return; }

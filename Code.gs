@@ -11,7 +11,9 @@ const WORK_TYPES = {
   'อื่นๆ': ['ประตู/หน้าต่าง', 'ฝ้า/ผนัง/พื้น', 'ทำความสะอาด', 'เฟอร์นิเจอร์', 'อื่นๆ']
 };
 const URGENCIES = ['ปกติ', 'ด่วน', 'ด่วนมาก'];
-const STATUSES = ['รับเรื่อง', 'ตรวจสอบ', 'กำลังซ่อม', 'รออะไหล่/ข้อมูล', 'เสร็จ', 'ยกเลิก'];
+const STATUSES = ['รับเรื่อง', 'ตรวจสอบ', 'กำลังซ่อม', 'รออะไหล่/ข้อมูล', 'เสร็จ', 'ยกเลิก', 'เรียบร้อย', 'ไม่เรียบร้อย', 'รอเคลม', 'รอเบิก', 'อื่น'];
+const DONE_STATUSES = ['เสร็จ', 'เรียบร้อย'];
+function isNameNoDigit_(name, fieldName) { if (/\d/.test(String(name || ''))) throw new Error('ชื่อผู้แจ้งต้องไม่มีตัวเลข'); return name; }
 
 function ss_() { return SpreadsheetApp.openById(SPREADSHEET_ID); }
 function sheet_(name, headers) {
@@ -122,7 +124,7 @@ function addRequest(p) {
       request_id: id,
       created_at: now,
       requester_email: email,
-      requester_name: required_(p.requester_name, 'ชื่อผู้แจ้ง', 120),
+      requester_name: isNameNoDigit_(required_(p.requester_name, 'ชื่อผู้แจ้ง', 120), 'ชื่อผู้แจ้ง'),
       building: required_(p.building || p.location, 'สถานที่/ห้อง', 120),
       floor: '-',
       room: '-',
