@@ -95,6 +95,7 @@ function listRequests() {
   const sh = ss_().getSheetByName(REQUEST_SHEET);
   if (!sh || sh.getLastRow() < 2) return { success: true, data: [] };
   const rows = rows_(sh).filter(function(r) { return isAdmin_(email) ? true : String(r.requester_email || '').toLowerCase() === email; });
+  rows.sort(function(a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
   return { success: true, data: rows };
 }
 function addRequest(p) {
@@ -156,8 +157,8 @@ function updateRequest(p) {
     const fromStatus = current.status;
     function set_(name, val) { const i = headers.indexOf(name); if (i >= 0) values[i] = val; }
     set_('status', status);
-    set_('assignee', clean_(p.assignee, 120));
-    set_('note', clean_(p.note, 1000));
+    if (p.assignee !== undefined) set_('assignee', clean_(p.assignee, 120));
+    if (p.note !== undefined) set_('note', clean_(p.note, 1000));
     set_('updated_at', new Date());
     set_('version', Number(current.version || 0) + 1);
     sh.getRange(row, 1, 1, headers.length).setValues([values]);
