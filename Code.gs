@@ -2,7 +2,8 @@ const SPREADSHEET_ID = '1P2ygVUuji7xnfk3O9D9xCjv_IQa6dqIyCJBQBIw8GQY';
 const REQUEST_SHEET = 'Requests';
 const AUDIT_SHEET = 'Audit';
 const ADMIN_EMAIL = 'whatman@shc.ac.th';
-const REQUEST_HEADERS = ['request_id','created_at','requester_email','requester_name','building','floor','room','category','item','detail','urgency','photo_url','status','assignee','note','updated_at','version','phone'];
+// E=building(อาคาร), F=room(สถานที่/ห้อง), G=floor
+const REQUEST_HEADERS = ['request_id','created_at','requester_email','requester_name','building','room','floor','category','item','detail','urgency','photo_url','status','assignee','note','updated_at','version','phone'];
 const AUDIT_HEADERS = ['audit_id','request_id','actor_email','action','from_status','to_status','note','created_at'];
 const WORK_TYPES = {
   'น้ำ': ['ก๊อกน้ำ', 'ท่อน้ำรั่ว', 'สุขภัณฑ์', 'อ่างล้างหน้า', 'ปั๊มน้ำ', 'อื่นๆ'],
@@ -34,6 +35,14 @@ function ensureHeaders_(sh, headers) {
   if (!current.length) {
     sh.getRange(1, 1, 1, headers.length).setValues([headers]);
     return headers.slice();
+  }
+  // ชีตยังไม่มีแถวข้อมูล: จัด header row ให้ตรงลำดับ (E=building, F=room, G=floor) ไม่แตะแถวข้อมูล
+  if (sh.getLastRow() <= 1) {
+    const ordered = headers.slice();
+    current.forEach(function(h) { if (h && ordered.indexOf(h) < 0) ordered.push(h); });
+    sh.getRange(1, 1, 1, ordered.length).setValues([ordered]);
+    sh.getRange(1, ordered.length + 1, 1, Math.max(1, sh.getLastColumn() - ordered.length)).clearContent();
+    return ordered;
   }
   headers.forEach(function(h) {
     if (current.indexOf(h) < 0) {
