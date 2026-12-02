@@ -189,7 +189,7 @@ function deleteRequest(p) {
     const values = sh.getRange(row, 1, 1, headers.length).getValues()[0];
     const current = {};
     headers.forEach(function(h, i) { current[h] = values[i]; });
-    if (String(current.requester_email || '').toLowerCase() !== email) throw new Error('ลบได้เฉพาะรายการของตนเอง');
+    if (!isAdmin_(email) && String(current.requester_email || '').toLowerCase() !== email) throw new Error('ลบได้เฉพาะรายการของตนเอง หรือ admin');
     if (String(p.expectedVersion || '') !== String(current.version || '')) throw new Error('ข้อมูลเปลี่ยนแล้ว');
     sh.deleteRow(row);
     return { success: true };
