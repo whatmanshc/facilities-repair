@@ -58,6 +58,9 @@ function rows_(sh) {
 function currentUserEmail_() {
   const email = String(Session.getActiveUser().getEmail() || '').toLowerCase();
   if (!email || !email.endsWith('@shc.ac.th')) throw new Error('อนุญาตเฉพาะบัญชี @shc.ac.th');
+  // ผู้ใช้ที่ชื่อมีตัวเลขเข้าใช้ไม่ได้ (Apps Script รู้ได้เฉพาะอีเมล; ใช้ชื่อที่มาจากอีเมล)
+  const localName = email.split('@')[0];
+  if (/\d/.test(localName)) throw new Error('ไม่อนุญาตให้เข้าใช้งานบัญชีที่ชื่อมีตัวเลข');
   return email;
 }
 function isAdmin_(email) { return email === ADMIN_EMAIL; }
